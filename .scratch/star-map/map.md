@@ -30,10 +30,11 @@ A buildable spec for the first version of **Star Map**: a web page that watches 
 - [Which links does a Star Map draw between stars, and how is each one found?](issues/07-star-links.md): four links (contains, blocks, resolved by, mentions), each drawn only from a repo trace; a missing trace leaves the star unlinked, and a dangling reference shows only in the modal.
 - [Does the hook feed record every skill run, including in subagents?](issues/08-hook-feed-check.md): yes; the two hooks logged a typed `/skill`, a model-invoked skill and a skill inside a subagent (tagged with `agent_id`), each exactly once; the working config is `.claude/settings.json` plus `.claude/hooks/star-map-log.mjs`.
 - [Which skills and traces does Star Map's first version read?](issues/09-v1-cut-line.md): local-markdown tracker only; stars are maps, specs, tickets, `prototype/`/`research/` branches and docs; triage, pr, teach and commits wait; skill runs with no trace show only in a star's modal and the growth order.
+- [How does a Star Map show a project that only partly follows the workflow?](issues/10-partial-workflow.md): draw only the traces that exist (no ghost stars); malformed files still become stars, with unreadable fields shown as "unknown"; one short note covers an empty sky, an unsupported tracker and a missing or trace-less hook log.
 
 ## Not yet specified
 
-- How the page lays out and lights up stars as each new skill run arrives live (animation, where a new star lands, keeping old stars still).
+- How the page lays out and lights up stars as each new skill run arrives live (animation, where a new star lands, keeping old stars still), and where the status note sits and when it goes away.
 
 ## Out of scope
 
