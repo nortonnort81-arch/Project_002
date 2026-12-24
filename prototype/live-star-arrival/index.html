@@ -1,0 +1,270 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: when a new star arrives live over SSE, where does it land,
+     do the placed stars stay still, how does it light up, and where does the one status note sit?
+     Three variants, switchable via ?variant=A|B|C (bottom bar or ← →). The feed is hand-entered
+     from this repo's own journey; "Next star" stands in for an SSE event. Layout: d3-force-3d in 2D, served locally through an import map.
+     Run: npm install && npm start, then open http://localhost:5178/ -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live star arrival prototype</title>
+<style>
+  :root { --bg:#070b18; --ink:#dfe6ff; --dim:#5b6690; --line:#2c3762; --gold:#ffd77a; --blue:#8fb8ff; --pink:#ff9fd0; --green:#9ff0c0; }
+  * { box-sizing:border-box }
+  body { margin:0; background:radial-gradient(ellipse at 50% 30%, #121a3a, var(--bg) 70%); color:var(--ink); font:14px/1.4 system-ui, sans-serif; min-height:100vh }
+  header { padding:14px 16px 4px; display:flex; gap:16px; align-items:baseline; flex-wrap:wrap }
+  h1 { font-size:18px; margin:0 }
+  .sub, .k { color:var(--dim) }
+  .ctl { padding:6px 16px; display:flex; gap:8px; flex-wrap:wrap; align-items:center }
+  .ctl button, .ctl select { background:var(--line); color:var(--ink); border:0; border-radius:6px; padding:6px 10px; cursor:pointer; font:inherit }
+  main { display:flex; gap:12px; padding:0 16px 90px; flex-wrap:wrap }
+  #skywrap { position:relative; flex:1 1 600px; min-width:0 }
+  svg { width:100%; height:min(68vh,600px); display:block }
+  aside { flex:0 0 280px; max-width:100%; border:1px solid var(--line); border-radius:8px; padding:12px; font-size:13px; align-self:flex-start }
+  aside h3 { margin:0 0 6px; font-size:14px }
+  aside li { cursor:pointer; color:var(--gold) }
+  text { fill:var(--ink); font-size:11px; pointer-events:none }
+  .star { cursor:pointer }
+  .star circle.body { transition: fill 1.2s, stroke 1.2s }
+  /* A: transient flare */
+  @keyframes flare { from { transform:scale(.3); opacity:.9 } to { transform:scale(5); opacity:0 } }
+  .flare { transform-box:fill-box; transform-origin:center; animation:flare 1.1s ease-out 2 }
+  /* B: pulse + trail */
+  @keyframes pulse { 50% { transform:scale(2.2) } }
+  .pulse { transform-box:fill-box; transform-origin:center; animation:pulse .6s ease-in-out 3 }
+  @keyframes fade { from { opacity:.9 } to { opacity:0 } }
+  .trail { animation:fade 2.2s ease-in forwards }
+  /* C: persistent "new" mark */
+  @keyframes spin { to { transform:rotate(360deg) } }
+  .newring { transform-box:fill-box; transform-origin:center; animation:spin 6s linear infinite }
+  .newtag { fill:var(--gold); font-weight:700; font-size:10px }
+  /* status notes, one style per variant */
+  .noteA { position:absolute; top:8px; left:8px; background:#0d1430; border:1px solid var(--line); border-radius:999px; padding:4px 10px; font-size:12px; color:var(--dim) }
+  .noteB { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; color:var(--dim); font-size:20px; text-align:center; padding:0 40px; transition:opacity 1.5s }
+  .noteC { background:#1a2246; border:1px solid var(--line); border-radius:6px; padding:6px 10px; margin-bottom:6px; display:flex; justify-content:space-between; gap:8px; font-size:13px }
+  .noteC button { background:none; border:0; color:var(--ink); cursor:pointer }
+  dialog { background:#0d1430; color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:16px 18px; max-width:min(420px, calc(100vw - 32px)) }
+  dialog::backdrop { background:#000a }
+  dialog h3 { margin:0 0 10px; font-size:16px }
+  dialog button { margin-top:12px; float:right; background:var(--line); color:var(--ink); border:0; border-radius:6px; padding:6px 12px; cursor:pointer }
+  #bar { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#fff; color:#111; border-radius:999px; padding:6px 10px; display:flex; gap:10px; align-items:center; box-shadow:0 4px 18px #0008; font-weight:600; z-index:9; white-space:nowrap }
+  #bar button { border:0; background:#eee; border-radius:999px; width:30px; height:30px; cursor:pointer; font-size:16px }
+</style>
+</head>
+<body>
+<header><h1>✦ Star Map: Project_002</h1><span class="sub" id="what"></span></header>
+<div class="ctl">
+  <button id="next">Next star ▶</button><button id="burst">Burst ×3</button><button id="play">Play</button><button id="reset">Reset</button>
+  <label class="sub">Status note <select id="scenario">
+    <option value="empty">Empty sky (clears on first star)</option>
+    <option value="nolog">No hook log yet (clears on first skill run)</option>
+    <option value="tracker">Unsupported tracker (never clears)</option>
+    <option value="none">None</option>
+  </select></label>
+</div>
+<main><div id="skywrap"><div id="noteSlot"></div><svg id="sky"></svg></div><aside id="state"></aside></main>
+<dialog id="m"><h3 id="mt"></h3><div id="mb"></div><form method="dialog"><button>Close</button></form></dialog>
+<div id="bar"><button id="prev" aria-label="Previous variant">←</button><span id="vl"></span><button id="nextv" aria-label="Next variant">→</button></div>
+<script type="importmap">{ "imports": {
+  "d3-force-3d": "./node_modules/d3-force-3d/src/index.js", "d3-binarytree": "./node_modules/d3-binarytree/src/index.js",
+  "d3-octree": "./node_modules/d3-octree/src/index.js", "d3-quadtree": "./node_modules/d3-quadtree/dist/d3-quadtree.mjs",
+  "d3-dispatch": "./node_modules/d3-dispatch/dist/d3-dispatch.mjs", "d3-timer": "./node_modules/d3-timer/dist/d3-timer.mjs" } }</script>
+<script type="module">
+import { forceSimulation, forceLink, forceManyBody, forceX, forceY, forceCollide } from 'd3-force-3d';
+
+// ---- The feed: this repo's journey, one SSE event per entry. run = the skill run that caused it.
+const S = (id,label,kind) => ({ id, label, kind });
+const FEED = [
+  { run:'domain-modeling', star:S('glossary','GLOSSARY.md','doc') },
+  { run:'wayfinder', star:S('map','Star Map','map'), links:[['map','glossary','mentions']] },
+  { run:'wayfinder', star:S('t01','Skill traces?','ticket'), links:[['map','t01','contains']] },
+  { run:'wayfinder', star:S('t02','Session logs?','ticket'), links:[['map','t02','contains']] },
+  { run:'wayfinder', star:S('t03','Live-watch options?','ticket'), links:[['map','t03','contains']] },
+  { run:'wayfinder', star:S('t04','What is one star?','ticket'), links:[['map','t04','contains'],['t01','t04','blocks']] },
+  { run:'wayfinder', star:S('t05','Which live-watch?','ticket'), links:[['map','t05','contains'],['t03','t05','blocks']] },
+  { run:'research', star:S('b01','research/skill-traces','branch'), links:[['t01','b01','resolved by']], resolve:'t01' },
+  { run:'research', star:S('b02','research/session-logs','branch'), links:[['t02','b02','resolved by']], resolve:'t02' },
+  { run:'research', star:S('b03','research/live-watch-options','branch'), links:[['t03','b03','resolved by']], resolve:'t03' },
+  { run:'wayfinder', star:S('t06','Hook skill feed?','ticket'), links:[['map','t06','contains'],['t06','t05','blocks'],['t06','t02','mentions']] },
+  { run:'research', star:S('b06','research/hook-skill-feed','branch'), links:[['t06','b06','resolved by']], resolve:'t06' },
+  { run:'prototype', star:S('b04','prototype/star-map','branch'), links:[['t04','b04','resolved by']], resolve:'t04' },
+  { run:'grilling', resolve:'t05' },
+  { run:'wayfinder', star:S('t07','Star links?','ticket'), links:[['map','t07','contains'],['t04','t07','mentions']] },
+  { run:'wayfinder', star:S('t08','Hook feed check?','ticket'), links:[['map','t08','contains'],['t06','t08','mentions']] },
+  { run:'grilling', resolve:'t07' },
+  { run:'wayfinder', star:S('t09','v1 cut-line?','ticket'), links:[['map','t09','contains']] },
+  { run:'wayfinder', star:S('t10','Partial workflow?','ticket'), links:[['map','t10','contains'],['t09','t10','blocks']] },
+  { run:'wayfinder', star:S('t11','Front-end stack?','ticket'), links:[['map','t11','contains']] },
+  { run:'grilling', resolve:'t08' }, { run:'grilling', resolve:'t09' }, { run:'grilling', resolve:'t10' },
+  { run:'wayfinder', star:S('t12','Live star arrival?','ticket'), links:[['map','t12','contains'],['t11','t12','mentions'],['t10','t12','mentions']] },
+  { run:'grilling', resolve:'t11' },
+  { run:'prototype', star:S('b12','prototype/live-star-arrival','branch'), links:[['t12','b12','resolved by']] },
+];
+const COLOR = { map:'#ffd77a', doc:'#9ff0c0', ticket:'#8fb8ff', branch:'#ff9fd0' };
+const RADIUS = { map:9, doc:6, ticket:6, branch:4 };
+
+// ---- Model
+let nodes, links, byId, step, unseen, lastDrift, noteGone, snapshot;
+const W = 900, H = 600, svg = document.getElementById('sky');
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const sim = forceSimulation([], 2)
+  .force('link', forceLink([]).id(d => d.id).distance(l => l.kind === 'contains' ? 90 : 55).strength(.4))
+  .force('charge', forceManyBody().strength(-140))
+  .force('x', forceX(W/2).strength(.03)).force('y', forceY(H/2).strength(.05))
+  .force('collide', forceCollide(20))
+  .on('tick', draw).stop();
+
+const ns = 'http://www.w3.org/2000/svg';
+const el = (tag, attrs, parent = svg) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+let gLinks, gStars, gFx;
+
+function reset() {
+  nodes = []; links = []; byId = {}; step = 0; unseen = []; lastDrift = null; noteGone = false; snapshot = null;
+  svg.innerHTML = ''; gLinks = el('g', {}); gFx = el('g', {}); gStars = el('g', {});
+  sim.nodes(nodes); sim.force('link').links(links); sim.stop();
+  render();
+}
+
+// ---- One SSE event arrives
+function arrive(ev) {
+  const V = VARIANTS[v];
+  snapshot = Object.fromEntries(nodes.map(n => [n.id, [n.x, n.y]]));
+  if (ev.star) {
+    const s = { ...ev.star, open: ev.star.kind === 'ticket', born: ev.run };
+    const parentId = (ev.links || []).map(([a, b]) => a === s.id ? b : a).find(id => byId[id]);
+    const p = byId[parentId];
+    V.place(s, p);
+    nodes.push(s); byId[s.id] = s;
+    s.g = el('g', { class: 'star' }, gStars);
+    s.body = el('circle', { class: 'body', r: RADIUS[s.kind], fill: s.open ? 'none' : '#fff', stroke: '#fff', 'stroke-width': 1.5 }, s.g);
+    s.label = el('text', { y: RADIUS[s.kind] + 13, 'text-anchor': 'middle' }, s.g);
+    s.label.textContent = ev.star.label;
+    s.g.onclick = () => openStar(s);
+    requestAnimationFrame(() => setTimeout(() => { s.body.setAttribute('stroke', COLOR[s.kind]); if (!s.open) s.body.setAttribute('fill', COLOR[s.kind]); }, 400));
+    V.lightUp(s, p);
+  }
+  for (const [a, b, kind] of ev.links || []) {
+    const l = { source: a, target: b, kind };
+    l.line = el('line', { stroke: 'var(--line)', 'stroke-width': 1.4, 'stroke-dasharray': kind === 'contains' ? '4 4' : kind === 'mentions' ? '1 4' : '' }, gLinks);
+    links.push(l);
+  }
+  if (ev.resolve && byId[ev.resolve]) {
+    const t = byId[ev.resolve]; t.open = false;
+    t.body.setAttribute('fill', COLOR[t.kind]);
+    if (!ev.star) V.lightUp(t, null, true);
+  }
+  if (scenario.value === 'empty' && nodes.length) noteGone = true;
+  if (scenario.value === 'nolog' && ev.run) noteGone = true; // the first logged skill run clears it
+  sim.nodes(nodes); sim.force('link').links(links);
+  V.settle();
+  setTimeout(measure, 2500);
+  render();
+}
+
+// How far did the stars that were already placed move because of this arrival?
+function measure() {
+  if (!snapshot) return;
+  const d = nodes.filter(n => snapshot[n.id]).map(n => Math.hypot(n.x - snapshot[n.id][0], n.y - snapshot[n.id][1]));
+  lastDrift = d.length ? Math.max(...d) : 0; render();
+}
+const pinAll = except => nodes.forEach(n => { if (n !== except) { n.fx = n.x; n.fy = n.y; } });
+const near = p => p ? [p.x + (Math.random() - .5) * 30, p.y + (Math.random() - .5) * 30] : [W/2 + (Math.random() - .5) * 60, H/2 + (Math.random() - .5) * 60];
+
+// ==== Variant A: pin everything; new star glides out of its parent; brief flare
+const A = {
+  name: 'Pinned · glide from parent · flare',
+  what: 'Placed stars are pinned. A new star starts on the star it links to and glides to a free spot. A flare marks it, then it is an ordinary star.',
+  place(s, p) { pinAll(); [s.x, s.y] = near(p); },
+  lightUp(s) { const f = el('circle', { class: 'flare', r: 8, fill: 'none', stroke: COLOR[s.kind], 'stroke-width': 2 }, gFx); f.follow = s; setTimeout(() => f.remove(), 2300); },
+  settle() { sim.alpha(.7).restart(); },
+  note(text, slot) { if (!noteGone) slot.innerHTML = `<div class="noteA">ⓘ ${text}</div>`; },
+};
+// ==== Variant B: nothing pinned; new star flies in from the edge; the sky shifts a little; pulse + trail
+const B = {
+  name: 'Free drift · fly in · pulse + trail',
+  what: 'Nothing is pinned: the sky breathes a little to make room. A new star flies in from the edge toward the star it links to, leaving a trail, and pulses three times.',
+  place(s, p) {
+    nodes.forEach(n => { n.fx = n.fy = null; });
+    const tx = p ? p.x : W/2, ty = p ? p.y : H/2, a = Math.atan2(ty - H/2, tx - W/2) || Math.random() * 6.28;
+    s.x = W/2 + Math.cos(a) * W * .7; s.y = H/2 + Math.sin(a) * H * .7; s.from = [s.x, s.y];
+  },
+  lightUp(s, p, resolved) {
+    if (!resolved && s.from) { const t = el('line', { class: 'trail', x1: s.from[0], y1: s.from[1], stroke: COLOR[s.kind], 'stroke-width': 2 }, gFx); t.tail = s; setTimeout(() => t.remove(), 2300); }
+    s.body.classList.remove('pulse'); void s.body.getBBox(); s.body.classList.add('pulse');
+  },
+  settle() { sim.alpha(.35).restart(); },
+  note(text, slot) { slot.innerHTML = `<div class="noteB" style="opacity:${noteGone ? 0 : 1}">${text}</div>`; },
+};
+// ==== Variant C: pin everything; new star appears already in place; stays marked "new" until you look at it
+const C = {
+  name: 'Pinned · appear in place · stays "new"',
+  what: 'Placed stars are pinned. A new star appears in its final place with no motion and keeps a "new" ring until you click it or open it from the list.',
+  place(s, p) { pinAll(); [s.x, s.y] = near(p); },
+  lightUp(s) {
+    if (unseen.includes(s)) return;
+    unseen.push(s);
+    s.ring = el('circle', { class: 'newring', r: RADIUS[s.kind] + 7, fill: 'none', stroke: '#ffd77a', 'stroke-width': 1.5, 'stroke-dasharray': '3 3' }, s.g);
+    s.tag = el('text', { class: 'newtag', y: -RADIUS[s.kind] - 9, 'text-anchor': 'middle' }, s.g); s.tag.textContent = 'NEW';
+  },
+  settle() { sim.alpha(1).tick(200); draw(); }, // settle off-screen, then show the final place
+  note(text, slot) { if (!noteGone) slot.innerHTML = `<div class="noteC"><span>ⓘ ${text}</span><button aria-label="Dismiss">✕</button></div>`, slot.querySelector('button').onclick = () => { noteGone = true; render(); }; },
+};
+const VARIANTS = { A, B, C };
+
+function draw() {
+  for (const n of nodes) n.g.setAttribute('transform', `translate(${n.x},${n.y})`);
+  for (const l of links) if (l.source.x != null) Object.entries({ x1: l.source.x, y1: l.source.y, x2: l.target.x, y2: l.target.y }).forEach(([k, val]) => l.line.setAttribute(k, val));
+  for (const f of gFx.children) {
+    if (f.follow) { f.setAttribute('cx', f.follow.x); f.setAttribute('cy', f.follow.y); }
+    if (f.tail) { f.setAttribute('x2', f.tail.x); f.setAttribute('y2', f.tail.y); }
+  }
+}
+
+const NOTES = { empty: 'No stars yet. Run a skill in this repo and its first star appears here.', nolog: 'No skill runs logged yet. Hook log not found at .star-map/runs.log.', tracker: 'This repo uses a tracker Star Map can’t read yet. Only branches and docs are shown.' };
+function render() {
+  const slot = document.getElementById('noteSlot'); slot.innerHTML = '';
+  if (scenario.value !== 'none') VARIANTS[v].note(NOTES[scenario.value], slot);
+  document.getElementById('what').textContent = VARIANTS[v].what;
+  document.getElementById('vl').textContent = `${v} (${VARIANTS[v].name})`;
+  const last = FEED[step - 1];
+  document.getElementById('state').innerHTML = `<h3>Live feed</h3>
+    <div>${step}/${FEED.length} events · ${nodes.length} stars · ${links.length} links</div>
+    <div class="k">Last event: ${last ? `${last.run} → ${last.star ? 'new star “' + last.star.label + '”' : ''}${last.resolve ? ' resolved ' + last.resolve : ''}` : 'none'}</div>
+    <div class="k">Pinned: ${nodes.filter(n => n.fx != null).length}/${nodes.length}</div>
+    <div>Most a placed star moved on last arrival: <b>${lastDrift == null ? '-' : Math.round(lastDrift) + ' px'}</b></div>
+    <div class="k">Status note: ${scenario.value === 'none' ? 'none' : noteGone ? 'gone' : 'showing'}</div>
+    ${v === 'C' ? `<h3 style="margin-top:10px">New since you looked (${unseen.length})</h3><ul>${unseen.map(s => `<li data-id="${s.id}">${s.label.textContent}</li>`).join('')}</ul>` : ''}`;
+  document.querySelectorAll('#state li').forEach(li => li.onclick = () => openStar(byId[li.dataset.id]));
+}
+
+const modal = document.getElementById('m');
+modal.onclick = e => { if (e.target === modal) modal.close(); };
+function openStar(s) {
+  if (s.ring) { s.ring.remove(); s.tag.remove(); s.ring = null; unseen = unseen.filter(u => u !== s); render(); }
+  document.getElementById('mt').textContent = s.label.textContent;
+  const ls = links.filter(l => l.source === s || l.target === s).map(l => `${l.source.label.textContent} ${l.kind} ${l.target.label.textContent}`);
+  document.getElementById('mb').innerHTML = `<div><span class="k">kind:</span> ${s.kind}</div><div><span class="k">status:</span> ${s.kind === 'ticket' ? (s.open ? 'open' : 'resolved') : 'exists'}</div><div><span class="k">made by:</span> ${s.born}</div><div><span class="k">links:</span> ${ls.join('; ') || 'none'}</div>`;
+  modal.showModal();
+}
+
+// ---- controls
+const scenario = document.getElementById('scenario');
+const nextEv = () => { if (step < FEED.length) arrive(FEED[step++]); };
+document.getElementById('next').onclick = nextEv;
+document.getElementById('burst').onclick = () => { nextEv(); nextEv(); nextEv(); };
+let timer = null;
+document.getElementById('play').onclick = e => { if (timer) { clearInterval(timer); timer = null; e.target.textContent = 'Play'; } else { timer = setInterval(() => step < FEED.length ? nextEv() : e.target.click(), 1800); e.target.textContent = 'Pause'; } };
+document.getElementById('reset').onclick = reset;
+scenario.onchange = () => { noteGone = false; render(); };
+
+const keys = Object.keys(VARIANTS), params = new URLSearchParams(location.search);
+let v = keys.includes(params.get('variant')) ? params.get('variant') : 'A';
+function go(d) { v = keys[(keys.indexOf(v) + d + keys.length) % keys.length]; params.set('variant', v); try { history.replaceState(null, '', '?' + params); } catch {} reset(); }
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('nextv').onclick = () => go(1);
+addEventListener('keydown', e => { if (e.target.closest('input,textarea,select,[contenteditable]')) return; if (e.key === 'ArrowLeft') go(-1); if (e.key === 'ArrowRight') go(1); });
+reset();
+</script>
+</body>
+</html>

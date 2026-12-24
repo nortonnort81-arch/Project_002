@@ -1,0 +1,1 @@
+{"name":"live-star-arrival-prototype","private":true,"type":"module","scripts":{"start":"node serve.mjs"},"dependencies":{"d3-force-3d":"^3.0.5"}}
