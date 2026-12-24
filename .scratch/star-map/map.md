@@ -31,13 +31,15 @@ A buildable spec for the first version of **Star Map**: a web page that watches 
 - [Does the hook feed record every skill run, including in subagents?](issues/08-hook-feed-check.md): yes; the two hooks logged a typed `/skill`, a model-invoked skill and a skill inside a subagent (tagged with `agent_id`), each exactly once; the working config is `.claude/settings.json` plus `.claude/hooks/star-map-log.mjs`.
 - [Which skills and traces does Star Map's first version read?](issues/09-v1-cut-line.md): local-markdown tracker only; stars are maps, specs, tickets, `prototype/`/`research/` branches and docs; triage, pr, teach and commits wait; skill runs with no trace show only in a star's modal and the growth order.
 - [How does a Star Map show a project that only partly follows the workflow?](issues/10-partial-workflow.md): draw only the traces that exist (no ghost stars); malformed files still become stars, with unreadable fields shown as "unknown"; one short note covers an empty sky, an unsupported tracker and a missing or trace-less hook log.
+- [Which front-end stack does the Star Map page use?](issues/11-front-end-stack.md): plain HTML and ES modules served by the Node server, no framework and no build step; separate model, `d3-force-3d` layout (2D in v1) and SVG renderer; npm dependencies served locally through an import map.
 
 ## Not yet specified
 
-- How the page lays out and lights up stars as each new skill run arrives live (animation, where a new star lands, keeping old stars still), and where the status note sits and when it goes away.
+- Nothing left in the fog; open tickets hold the rest.
 
 ## Out of scope
 
 - Comparing or drawing several projects at once.
 - A fixed catalogue or diagram of the skills that's the same for every project.
 - Sharing it publicly or teaching others with it.
+- A 3D view: planned for a later version. v1's separate renderer and `d3-force-3d` layout leave the way open (see [Which front-end stack does the Star Map page use?](issues/11-front-end-stack.md)).
