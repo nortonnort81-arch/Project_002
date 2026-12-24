@@ -1,0 +1,191 @@
+<!doctype html>
+<!-- PROTOTYPE, throwaway. Question: what does a Star Map look like, and what is one star?
+     Three variants on one page, switchable via ?variant=A|B|C (bottom bar or ← →).
+     Data is this repo's own journey, hand-entered from its traces; nothing reads git. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Star Map prototype</title>
+<style>
+  :root { --bg:#070b18; --ink:#dfe6ff; --dim:#5b6690; --line:#2c3762; --gold:#ffd77a; --blue:#8fb8ff; --pink:#ff9fd0; --green:#9ff0c0; }
+  * { box-sizing:border-box }
+  body { margin:0; background:radial-gradient(ellipse at 50% 30%, #121a3a, var(--bg) 70%); color:var(--ink); font:14px/1.4 system-ui, sans-serif; min-height:100vh; }
+  header { padding:14px 20px 4px; display:flex; gap:16px; align-items:baseline; flex-wrap:wrap }
+  h1 { font-size:18px; margin:0; letter-spacing:.04em }
+  .sub { color:var(--dim) }
+  .scrub { padding:4px 20px; display:flex; gap:12px; align-items:center }
+  .scrub input { flex:1; max-width:520px }
+  main { display:flex; gap:12px; padding:0 20px 90px; flex-wrap:wrap }
+  svg { flex:1 1 640px; min-width:0; height:min(70vh,620px); }
+  aside { flex:0 0 280px; border:1px solid var(--line); border-radius:8px; padding:12px; font-size:13px; align-self:flex-start; max-width:100% }
+  aside h3 { margin:0 0 6px; font-size:14px }
+  aside .k { color:var(--dim) }
+  text { fill:var(--ink); font-size:11px; pointer-events:none }
+  .fog { fill:var(--dim); font-style:italic }
+  .star { cursor:pointer }
+  dialog { background:#0d1430; color:var(--ink); border:1px solid var(--line); border-radius:10px; padding:16px 18px; max-width:min(420px, calc(100vw - 32px)); box-shadow:0 0 40px #8fb8ff33 }
+  dialog::backdrop { background:#000a }
+  dialog h3 { margin:0 0 10px; font-size:16px }
+  dialog div { margin:4px 0 }
+  dialog .k { color:var(--dim) }
+  dialog button { margin-top:12px; float:right; background:var(--line); color:var(--ink); border:0; border-radius:6px; padding:6px 12px; cursor:pointer }
+  #bar { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#fff; color:#111; border-radius:999px; padding:6px 10px; display:flex; gap:10px; align-items:center; box-shadow:0 4px 18px #0008; font-weight:600; z-index:9 }
+  #bar button { border:0; background:#eee; border-radius:999px; width:30px; height:30px; cursor:pointer; font-size:16px }
+</style>
+</head>
+<body>
+<header><h1>✦ Star Map — Project_002</h1><span class="sub" id="what"></span></header>
+<div class="scrub"><span class="sub">Growth</span><input id="t" type="range" min="0" value="99"><span id="tl"></span></div>
+<main><svg id="sky"></svg><aside id="state"></aside></main>
+<dialog id="m"><h3 id="mt"></h3><div id="mb"></div><form method="dialog"><button>Close</button></form></dialog>
+<div id="bar"><button id="prev" aria-label="Previous variant">←</button><span id="vl"></span><button id="next" aria-label="Next variant">→</button></div>
+<script>
+// ---- Skill runs: the moments the journey moved. Times after the initial commit are approximate.
+const RUNS = [
+  { id:'r0', skill:'(repo created)', at:'12-24 21:50', made:[] },
+  { id:'r1', skill:'grilling',        at:'12-25 03:20', made:[], note:'Named the destination. Leaves no trace.' },
+  { id:'r2', skill:'domain-modeling', at:'12-25 03:22', made:['glossary'] },
+  { id:'r3', skill:'wayfinder',       at:'12-25 03:30', made:['map','t01','t02','t03','t04','t05'], note:'Charted the map.' },
+  { id:'r4', skill:'research',        at:'12-25 03:41', made:['b01'], closes:['t01'] },
+  { id:'r5', skill:'research',        at:'12-25 03:41', made:['b02'], closes:['t02'] },
+  { id:'r6', skill:'research',        at:'12-25 03:41', made:['b03'], closes:['t03'] },
+  { id:'r7', skill:'wayfinder',       at:'12-25 03:43', made:['t06'], note:'Graduated fog into a new ticket.' },
+  { id:'r8', skill:'research',        at:'12-25 03:44', made:['b06'], closes:['t06'] },
+  { id:'r9', skill:'prototype',       at:'12-25 now',   made:['b04'], note:'This page. Ticket 04 claimed.' },
+];
+// ---- Things the work produced
+const ART = {
+  glossary:{ label:'GLOSSARY.md', kind:'doc', phase:'Charting' },
+  map:{ label:'Star Map (map)', kind:'map', phase:'Charting' },
+  t01:{ label:'Skill traces?', kind:'ticket', type:'research', phase:'Research' },
+  t02:{ label:'Session logs?', kind:'ticket', type:'research', phase:'Research' },
+  t03:{ label:'Live-watch options?', kind:'ticket', type:'research', phase:'Research' },
+  t06:{ label:'Hook skill feed?', kind:'ticket', type:'research', phase:'Research' },
+  t04:{ label:'What is one star?', kind:'ticket', type:'prototype', phase:'Prototyping' },
+  t05:{ label:'Which live-watch?', kind:'ticket', type:'grilling', phase:'Deciding' },
+  b01:{ label:'research/skill-traces', kind:'branch', phase:'Research' },
+  b02:{ label:'research/session-logs', kind:'branch', phase:'Research' },
+  b03:{ label:'research/live-watch-options', kind:'branch', phase:'Research' },
+  b06:{ label:'research/hook-skill-feed', kind:'branch', phase:'Research' },
+  b04:{ label:'prototype/star-map', kind:'branch', phase:'Prototyping' },
+};
+// "led to" edges between artifacts: [from, to, why]
+const EDGES = [
+  ['map','t01','contains'],['map','t02','contains'],['map','t03','contains'],['map','t04','contains'],['map','t05','contains'],['map','t06','contains'],
+  ['t01','t04','blocks'],['t03','t05','blocks'],['t06','t05','blocks'],['t02','t06','led to'],
+  ['t01','b01','resolved by'],['t02','b02','resolved by'],['t03','b03','resolved by'],['t06','b06','resolved by'],['t04','b04','being resolved'],
+  ['glossary','map','vocabulary for'],
+];
+const FOG = ['Tech stack','How stars link','Partial-workflow repos','First-version cut-line'];
+const PHASES = ['Charting','Research','Prototyping','Deciding','Ticketing','Building'];
+const COLOR = { map:'var(--gold)', doc:'var(--green)', ticket:'var(--blue)', branch:'var(--pink)' };
+
+// ---- derive state at step `upto`
+function stateAt(upto){
+  const born = {}, closed = new Set();
+  RUNS.slice(0, upto+1).forEach((r,i)=>{ r.made.forEach(a=> born[a] ??= i); (r.closes||[]).forEach(c=>closed.add(c)); });
+  return { born, closed, runs: RUNS.slice(0, upto+1) };
+}
+
+const svg = document.getElementById('sky'), W = 900, H = 600;
+svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+const el = (tag, attrs, parent=svg) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent.appendChild(e); return e; };
+const txt = (x,y,s,cls='',anchor='middle') => { const t = el('text',{x,y,'text-anchor':anchor,class:cls}); t.textContent = s; return t; };
+function star(x,y,r,color,bright,info){
+  const g = el('g',{class:'star'});
+  if (bright) el('circle',{cx:x,cy:y,r:r*2.6,fill:color,opacity:.15},g);
+  el('circle',{cx:x,cy:y,r,fill:bright?color:'none',stroke:color,'stroke-width':1.5,opacity:bright?1:.6},g);
+  g.onclick = () => select(info);
+  return g;
+}
+const line = (a,b,dash,op=.5) => el('line',{x1:a[0],y1:a[1],x2:b[0],y2:b[1],stroke:'var(--line)','stroke-width':1.4,'stroke-dasharray':dash?'4 4':'',opacity:op*2});
+function fogBand(x,y,anchor='start'){ txt(x,y,'≈ fog: '+FOG.join(' · '),'fog',anchor); }
+
+// ===== Variant A: one star = one thing the work produced
+function VariantA(s){
+  const pos = {
+    glossary:[120,300], map:[260,300],
+    t01:[420,140], t02:[420,240], t03:[420,360], t06:[560,240], t04:[600,120], t05:[640,400],
+    b01:[520,60], b02:[330,170], b03:[460,470], b06:[700,250], b04:[760,90],
+  };
+  EDGES.forEach(([a,b,why])=>{ if (a in s.born && b in s.born) line(pos[a],pos[b], why==='contains'||why==='being resolved'); });
+  Object.entries(ART).forEach(([id,a])=>{
+    if (!(id in s.born)) return;
+    const open = a.kind==='ticket' && !s.closed.has(id), [x,y] = pos[id];
+    star(x,y, a.kind==='map'?9:a.kind==='branch'?4:6, COLOR[a.kind], !open && id!=='b04', {title:a.label, rows:{kind:a.kind+(a.type?` (${a.type})`:''), status:a.kind==='ticket'?(open?'open':'resolved'):'exists', 'born in':RUNS[s.born[id]].skill, 'links':EDGES.filter(e=>e.includes(id)).map(e=>`${e[0]} ${e[2]} ${e[1]}`).join('; ')}});
+    txt(x,y+(a.kind==='branch'?14:20),a.label);
+  });
+  if ('map' in s.born) fogBand(W-20, H-20, 'end');
+  return 'One star = one thing the work produced. Lines = "contains", "blocks", "resolved by". Hollow = still open.';
+}
+
+// ===== Variant B: one star = one skill run, along a time arc
+function VariantB(s){
+  const skills = [...new Set(RUNS.map(r=>r.skill))], n = RUNS.length;
+  const P = RUNS.map((r,i)=>{ const t = i/(n-1); return [60 + t*(W-120), 480 - Math.sin(t*Math.PI)*300 + skills.indexOf(r.skill)*14]; });
+  s.runs.forEach((r,i)=>{ if (i) line(P[i-1],P[i], false); });
+  s.runs.forEach((r,i)=>{
+    const [x,y] = P[i], traced = r.made.length>0;
+    star(x,y, 4 + r.made.length*1.6, traced?'var(--gold)':'var(--dim)', traced, {title:`${r.skill} run`, rows:{when:r.at, 'left behind':r.made.map(a=>ART[a].label).join(', ')||'nothing in the repo', closed:(r.closes||[]).map(a=>ART[a].label).join(', ')||'-', note:r.note||''}});
+    txt(x, y-16-r.made.length*1.6, r.skill);
+    txt(x, y+22, r.at.replace('12-25 ',''), 'fog');
+  });
+  fogBand(W/2, H-16);
+  return 'One star = one skill run, in time order. Size = how much it left in the repo. Grey = left no trace.';
+}
+
+// ===== Variant C: one constellation = one phase; its stars are what was produced in it
+function VariantC(s){
+  const cols = 3, cw = W/cols, ch = (H-40)/2;
+  PHASES.forEach((ph,pi)=>{
+    const cx = (pi%cols)*cw + cw/2, cy = Math.floor(pi/cols)*ch + ch/2 + 10;
+    const ids = Object.keys(ART).filter(id=>ART[id].phase===ph && id in s.born);
+    const reached = ids.length>0;
+    el('circle',{cx,cy,r:110,fill:'none',stroke:'var(--line)','stroke-dasharray':reached?'':'3 6',opacity:reached?.6:.4});
+    txt(cx, cy-120, ph.toUpperCase()+(reached?'':' — not reached'), reached?'':'fog');
+    const pts = ids.map((id,i)=>{ const a = (i/Math.max(ids.length,1))*Math.PI*2 + pi; const rr = ids.length===1?0:30+ (i%2)*40; return [cx+Math.cos(a)*rr, cy+Math.sin(a)*rr]; });
+    pts.forEach((p,i)=>{ if (i) line(pts[i-1],p,false); });
+    ids.forEach((id,i)=>{ const a = ART[id], open = a.kind==='ticket'&&!s.closed.has(id);
+      star(pts[i][0],pts[i][1], a.kind==='map'?8:5, COLOR[a.kind], !open, {title:a.label, rows:{phase:ph, kind:a.kind, status:open?'open':'done', 'born in':RUNS[s.born[id]].skill}});
+      txt(pts[i][0], pts[i][1]+16, a.label.length>18?a.label.slice(0,17)+'…':a.label);
+    });
+  });
+  return 'One constellation = one phase. Its stars = what that phase produced. Dashed rings = phases not reached yet.';
+}
+
+// ---- switcher + state panel
+const VARIANTS = { A:['Artifacts', VariantA], B:['Skill runs', VariantB], C:['Phase constellations', VariantC] };
+const keys = Object.keys(VARIANTS);
+const params = new URLSearchParams(location.search);
+let v = keys.includes(params.get('variant')) ? params.get('variant') : 'A', selected = null;
+const t = document.getElementById('t'); t.max = RUNS.length-1; t.value = RUNS.length-1;
+const modal = document.getElementById('m');
+modal.onclick = e => { if (e.target === modal) modal.close(); }; // click the backdrop to close
+function select(info){
+  document.getElementById('mt').textContent = info.title;
+  document.getElementById('mb').innerHTML = Object.entries(info.rows).map(([k,val])=>`<div><span class="k">${k}:</span> ${val}</div>`).join('');
+  modal.showModal();
+}
+function panel(){
+  const s = stateAt(+t.value);
+  const counts = `${Object.keys(s.born).length} artifacts · ${s.runs.length-1} skill runs · ${s.closed.size} tickets resolved`;
+  document.getElementById('state').innerHTML = `<h3>Click a star for details</h3><div class="k">At this step</div><div>${counts}</div><div class="k">Last run: ${s.runs.at(-1).skill} (${s.runs.at(-1).at})</div>`;
+}
+function render(){
+  svg.innerHTML = '';
+  const s = stateAt(+t.value);
+  document.getElementById('what').textContent = VARIANTS[v][1](s);
+  document.getElementById('tl').textContent = `step ${t.value}/${t.max} · ${RUNS[t.value].at}`;
+  document.getElementById('vl').textContent = `${v} (${VARIANTS[v][0]})`;
+  panel();
+}
+function go(d){ v = keys[(keys.indexOf(v)+d+keys.length)%keys.length]; params.set('variant', v); try { history.replaceState(null,'','?'+params); } catch {} selected = null; render(); }
+document.getElementById('prev').onclick = () => go(-1);
+document.getElementById('next').onclick = () => go(1);
+addEventListener('keydown', e => { if (e.target.closest('input,textarea,[contenteditable]')) return; if (e.key==='ArrowLeft') go(-1); if (e.key==='ArrowRight') go(1); });
+t.oninput = render;
+render();
+</script>
+</body>
+</html>
