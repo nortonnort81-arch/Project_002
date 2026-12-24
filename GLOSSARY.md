@@ -10,3 +10,7 @@ _Avoid_: Invocation, skill call
 **Flow**: A path through the skills, such as the main flow (idea to ship) or an on-ramp (`/triage`, `/diagnosing-bugs`, `/wayfinder`).
 
 **Phase**: A stage of work inside a flow, such as planning, prototyping, ticketing or implementing.
+
+**Star**: One thing the work produced, such as a map, a ticket, a prototype or research branch, or a doc, drawn as a point on the Star Map.
+
+**Link**: A line between two Stars, drawn only when the repo itself records the relationship: contains, blocks, resolved by or mentions.
