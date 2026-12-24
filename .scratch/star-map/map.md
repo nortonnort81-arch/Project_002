@@ -32,10 +32,11 @@ A buildable spec for the first version of **Star Map**: a web page that watches 
 - [Which skills and traces does Star Map's first version read?](issues/09-v1-cut-line.md): local-markdown tracker only; stars are maps, specs, tickets, `prototype/`/`research/` branches and docs; triage, pr, teach and commits wait; skill runs with no trace show only in a star's modal and the growth order.
 - [How does a Star Map show a project that only partly follows the workflow?](issues/10-partial-workflow.md): draw only the traces that exist (no ghost stars); malformed files still become stars, with unreadable fields shown as "unknown"; one short note covers an empty sky, an unsupported tracker and a missing or trace-less hook log.
 - [Which front-end stack does the Star Map page use?](issues/11-front-end-stack.md): plain HTML and ES modules served by the Node server, no framework and no build step; separate model, `d3-force-3d` layout (2D in v1) and SVG renderer; npm dependencies served locally through an import map.
+- [How does the page place and light up a new star when a skill run arrives live?](issues/12-live-star-arrival.md): placed stars stay pinned; a new star glides out from the star it links to, flares briefly, then is ordinary; the status note is a corner chip that goes once its condition clears.
 
 ## Not yet specified
 
-- Nothing left in the fog; open tickets hold the rest.
+- Nothing left: no fog and no open tickets. The way is clear; hand off to `/to-spec`.
 
 ## Out of scope
 
