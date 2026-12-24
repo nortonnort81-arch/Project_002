@@ -138,11 +138,12 @@ A local Star Map. I run one command against a repo, and it opens a web page on `
 
 - **Tracker check**: if `docs/agents/issue-tracker.md` exists and describes a tracker other than local markdown, skip the `.scratch` reading and add the "tracker not supported yet" note line. Without that file, read `.scratch` as local markdown.
 - **Map Star**: `.scratch/<effort>/map.md`. Its title comes from its first `# ` heading.
-- **Spec Star**: `.scratch/<feature>/spec.md`, or another top-level markdown file in a `.scratch/<feature>/` folder that has a `## Problem Statement` heading. Status comes from its `Status:` line.
+- **Spec Star**: `.scratch/<feature>/spec.md`, or another top-level markdown file in a `.scratch/<feature>/` folder that has a `## Problem Statement` heading. Status comes from its `Status:` line. Build tickets live in that folder's `issues/`.
 - **Ticket Star**: `.scratch/<folder>/issues/NN-*.md`.
   - Fields: title (first `# ` heading), `Type:`, `Status:`, `Blocked by:` and the body.
   - Status `resolved`, `done` or `closed` is drawn resolved. Any other readable status is open. No readable status is `unknown`, drawn hollow.
-  - A ticket whose body has `## What to build` is a build ticket, contained by the spec in its folder. Every other ticket is contained by the map in its folder.
+  - Field lines are read in both the plain form (`Status:`, `Blocked by:`) and the bold form the local to-tickets template writes (`**Status:**`, `**Blocked by:**`). In `Blocked by:`, only the leading two-digit numbers count; titles in brackets and "None" are ignored.
+  - A ticket whose body has `## What to build` or `**What to build:**` is a build ticket, contained by the spec in its folder. Every other ticket is contained by the map in its folder.
 - **Branch Star**: each `prototype/*` and `research/*` branch, local or remote-tracking, deduplicated by name. Status is `exists`.
 - **Doc Star**: `GLOSSARY.md` at the repo root, and each markdown file in `docs/adr/`. Status is `exists`.
 - **When a Star first appeared** orders the growth slider:
