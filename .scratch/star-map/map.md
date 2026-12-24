@@ -29,12 +29,11 @@ A buildable spec for the first version of **Star Map**: a web page that watches 
 - [Which live-watch approach does Star Map use?](issues/05-live-watch-approach.md): a local Node server (chokidar + `git`, SSE, polling backup) started by one command, fed by two project command hooks that append skill runs to a git-ignored log; local only, no GitHub, no session-log backfill.
 - [Which links does a Star Map draw between stars, and how is each one found?](issues/07-star-links.md): four links (contains, blocks, resolved by, mentions), each drawn only from a repo trace; a missing trace leaves the star unlinked, and a dangling reference shows only in the modal.
 - [Does the hook feed record every skill run, including in subagents?](issues/08-hook-feed-check.md): yes; the two hooks logged a typed `/skill`, a model-invoked skill and a skill inside a subagent (tagged with `agent_id`), each exactly once; the working config is `.claude/settings.json` plus `.claude/hooks/star-map-log.mjs`.
+- [Which skills and traces does Star Map's first version read?](issues/09-v1-cut-line.md): local-markdown tracker only; stars are maps, specs, tickets, `prototype/`/`research/` branches and docs; triage, pr, teach and commits wait; skill runs with no trace show only in a star's modal and the growth order.
 
 ## Not yet specified
 
-- Front-end stack for the page (the server side is settled: local Node).
-- How to show a project that only partly follows the workflow (missing glossary, no tickets, ad-hoc commits).
-- Which skills and traces the first version supports; where the cut-line sits.
+- How the page lays out and lights up stars as each new skill run arrives live (animation, where a new star lands, keeping old stars still).
 
 ## Out of scope
 

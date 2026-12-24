@@ -11,6 +11,6 @@ _Avoid_: Invocation, skill call
 
 **Phase**: A stage of work inside a flow, such as planning, prototyping, ticketing or implementing.
 
-**Star**: One thing the work produced, such as a map, a ticket, a prototype or research branch, or a doc, drawn as a point on the Star Map.
+**Star**: One thing the work produced, such as a map, a spec, a ticket, a prototype or research branch, or a doc, drawn as a point on the Star Map. A Skill run that leaves nothing behind is not a Star.
 
 **Link**: A line between two Stars, drawn only when the repo itself records the relationship: contains, blocks, resolved by or mentions.
