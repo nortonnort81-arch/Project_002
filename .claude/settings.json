@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "UserPromptExpansion": [
+      { "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/star-map-log.mjs\"", "async": true }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "Skill", "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/star-map-log.mjs\"", "async": true }] }
+    ]
+  }
+}
