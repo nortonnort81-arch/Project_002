@@ -25,11 +25,11 @@ A buildable spec for the first version of **Star Map**: a web page that watches 
 - [Can Claude Code session logs show which skill ran, and when?](issues/02-session-logs.md): yes, but the format is internal and unstable; use repo traces first, hooks as the live feed, logs only as backfill.
 - [How can a web page watch a local repo for changes live?](issues/03-live-watch-options.md): best fit is a small local Node server (chokidar + git queries, pushed over SSE), with polling as a safety net; browser-only and GitHub options fall short.
 - [Can a Claude Code hook record each skill run as it happens?](issues/06-hook-skill-feed.md): yes; `UserPromptExpansion` (typed) + `PreToolUse` on `Skill` (model-invoked) in project settings can log each run for the server to tail; untested.
+- [What does a Star Map look like, and what is one star?](issues/04-constellation-prototype.md): one star is one thing the work produced (map, ticket, branch, doc), laid out as a linked graph that grows with each skill run; clicking a star opens its details in a modal.
 
 ## Not yet specified
 
 - Tech stack for the web page and whatever reads the repo.
-- How stars link to each other ("this decision led to that ticket"), and what counts as an edge.
 - How to show a project that only partly follows the workflow (missing glossary, no tickets, ad-hoc commits).
 - Which skills and traces the first version supports; where the cut-line sits.
 
