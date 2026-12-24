@@ -1,0 +1,40 @@
+# Star Map
+
+Labels: wayfinder:map
+
+## Destination
+
+A buildable spec for the first version of **Star Map**: a web page that watches one repo live and draws that project's journey through Matt Pocock's skills workflow as a growing constellation. When this map is clear, hand off to `/to-spec`.
+
+## Notes
+
+- Domain: developer tooling. Vocabulary lives in `GLOSSARY.md` (Star Map, Skill, Flow, Phase).
+- Settled while charting:
+  - It's for the user's own use first.
+  - It covers one repo at a time.
+  - It runs as a web app or web page.
+  - It should look like a constellation.
+  - It grows as the project grows, by watching the repo live.
+  - It learns what happened from the repo's own files and branches.
+- Skills: every grilling ticket uses `/grilling` and `/domain-modeling`; prototype tickets use `/prototype`.
+- Tracker: local markdown (`.scratch/star-map/issues/`). Run `/setup-matt-pocock-skills` to move to a real tracker.
+
+## Decisions so far
+
+- [What traces does each Matt Pocock skill leave in a repo?](issues/01-skill-traces.md): labels, issue headings, file paths and `prototype/`/`research/` branches identify most skills; commits don't; the grilling-type skills leave nothing.
+- [Can Claude Code session logs show which skill ran, and when?](issues/02-session-logs.md): yes, but the format is internal and unstable; use repo traces first, hooks as the live feed, logs only as backfill.
+- [How can a web page watch a local repo for changes live?](issues/03-live-watch-options.md): best fit is a small local Node server (chokidar + git queries, pushed over SSE), with polling as a safety net; browser-only and GitHub options fall short.
+- [Can a Claude Code hook record each skill run as it happens?](issues/06-hook-skill-feed.md): yes; `UserPromptExpansion` (typed) + `PreToolUse` on `Skill` (model-invoked) in project settings can log each run for the server to tail; untested.
+
+## Not yet specified
+
+- Tech stack for the web page and whatever reads the repo.
+- How stars link to each other ("this decision led to that ticket"), and what counts as an edge.
+- How to show a project that only partly follows the workflow (missing glossary, no tickets, ad-hoc commits).
+- Which skills and traces the first version supports; where the cut-line sits.
+
+## Out of scope
+
+- Comparing or drawing several projects at once.
+- A fixed catalogue or diagram of the skills that's the same for every project.
+- Sharing it publicly or teaching others with it.
