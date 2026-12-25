@@ -4,14 +4,14 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] One npm package with a start command that takes an optional repo path (the current folder by default), serves on `localhost` and prints the address; it stops when closed
-- [ ] A clear error when the path isn't a git repo
-- [ ] Star Map scan returns a map Star for each `.scratch/<effort>/map.md` and a ticket Star for each `.scratch/<effort>/issues/NN-*.md`, with stable ids (repo-relative paths) and titles from the first `# ` heading
-- [ ] "Contains" Links from each map to the tickets in its folder
-- [ ] The server serves the page, its ES modules, the current Star Map as a JSON snapshot, and `d3-force-3d` (and its d3 dependencies) from its own `node_modules` through an import map
-- [ ] The page has separate model, layout (`d3-force-3d` in 2D) and SVG renderer modules; only the renderer knows how Stars are drawn; each Star kind has its own colour
-- [ ] The page fits a phone-width window without horizontal scrolling
-- [ ] Tests (`node:test`, throwaway git repos in a temp folder): scan-seam tests for map and ticket Stars and "contains" Links; one server test that the snapshot, page and `d3-force-3d` module are served
-- [ ] Checked by hand: pointed at this repo, the `.scratch/star-map/` map and its 12 tickets appear
+- [x] One npm package with a start command that takes an optional repo path (the current folder by default), serves on `localhost` and prints the address; it stops when closed
+- [x] A clear error when the path isn't a git repo
+- [x] Star Map scan returns a map Star for each `.scratch/<effort>/map.md` and a ticket Star for each `.scratch/<effort>/issues/NN-*.md`, with stable ids (repo-relative paths) and titles from the first `# ` heading
+- [x] "Contains" Links from each map to the tickets in its folder
+- [x] The server serves the page, its ES modules, the current Star Map as a JSON snapshot, and `d3-force-3d` (and its d3 dependencies) from its own `node_modules` through an import map
+- [x] The page has separate model, layout (`d3-force-3d` in 2D) and SVG renderer modules; only the renderer knows how Stars are drawn; each Star kind has its own colour
+- [x] The page fits a phone-width window without horizontal scrolling
+- [x] Tests (`node:test`, throwaway git repos in a temp folder): scan-seam tests for map and ticket Stars and "contains" Links; one server test that the snapshot, page and `d3-force-3d` module are served
+- [x] Checked by hand: pointed at this repo, the `.scratch/star-map/` map and its 12 tickets appear

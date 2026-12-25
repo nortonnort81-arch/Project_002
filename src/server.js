@@ -25,15 +25,15 @@ export async function startServer({ repo, port = 5178 }) {
       res.writeHead(500).end(String(err.message));
     }
   });
-  await new Promise((done, fail) => {
-    server.once('error', (err) => {
+  await /** @type {Promise<void>} */ (new Promise((done, fail) => {
+    server.once('error', (/** @type {NodeJS.ErrnoException} */ err) => {
       if (err.code !== 'EADDRINUSE' || port === 0) return fail(err);
-      server.listen(0, 'localhost', done); // the usual port is taken: take any free one
+      server.listen(0, 'localhost', () => done()); // the usual port is taken: take any free one
     });
-    server.listen(port, 'localhost', done);
-  });
+    server.listen(port, 'localhost', () => done());
+  }));
   return {
-    url: `http://localhost:${server.address().port}/`,
+    url: `http://localhost:${/** @type {import('node:net').AddressInfo} */ (server.address()).port}/`,
     close: () => new Promise((done) => server.close(done)),
   };
 }
