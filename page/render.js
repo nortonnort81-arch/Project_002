@@ -19,7 +19,7 @@ export function render(svg, model, positions) {
   const width = Math.max(0, ...xs) + SIDE_PAD - minX, height = Math.max(0, ...ys) + PAD - minY;
   svg.setAttribute('viewBox', `${minX} ${minY} ${width} ${height}`);
 
-  const links = el('g', { stroke: '#2c3762', 'stroke-width': 1.4, 'stroke-dasharray': '4 4' }, svg);
+  const links = el('g', { stroke: 'var(--line)', 'stroke-width': 1.4, 'stroke-dasharray': '4 4' }, svg);
   for (const link of model.links) {
     const a = positions.get(link.from), b = positions.get(link.to);
     el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, links);
@@ -30,7 +30,7 @@ export function render(svg, model, positions) {
     const g = el('g', { transform: `translate(${x},${y})` }, stars);
     el('title', {}, g).textContent = `${star.kind}: ${star.path}`;
     el('circle', { r: RADIUS[star.kind], fill: COLOR[star.kind], stroke: COLOR[star.kind], 'stroke-width': 1.5 }, g);
-    const label = el('text', { y: RADIUS[star.kind] + 13, 'text-anchor': 'middle', fill: '#dfe6ff', 'font-size': 11 }, g);
+    const label = el('text', { y: RADIUS[star.kind] + 13, 'text-anchor': 'middle', fill: 'var(--ink)', 'font-size': 11 }, g);
     label.textContent = star.title;
   }
 }

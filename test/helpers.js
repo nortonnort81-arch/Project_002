@@ -5,8 +5,7 @@ import { execFileSync } from 'node:child_process';
 
 // A throwaway git repo in a temp folder; files is { 'repo/relative/path': 'content' }.
 export function makeRepo(t, files = {}) {
-  const dir = mkdtempSync(join(tmpdir(), 'star-map-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const dir = tempDir(t);
   const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'pipe' });
   git('init', '-q');
   git('config', 'user.email', 'test@example.com');
