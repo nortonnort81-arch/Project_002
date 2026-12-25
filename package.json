@@ -1,0 +1,21 @@
+{
+  "name": "star-map",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "star-map": "src/cli.js"
+  },
+  "scripts": {
+    "start": "node src/cli.js start",
+    "check": "tsc",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "dependencies": {
+    "d3-force-3d": "^3.0.5"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^7.1.2"
+  }
+}
