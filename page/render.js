@@ -14,33 +14,72 @@ const el = (tag, attrs, parent) => {
 };
 const html = (tag, text, parent) => parent.appendChild(Object.assign(document.createElement(tag), { textContent: text }));
 
-export function render(svg, model, positions) {
-  svg.replaceChildren();
-  const points = [...positions.values()];
-  const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
-  const minX = Math.min(0, ...xs) - SIDE_PAD, minY = Math.min(0, ...ys) - PAD;
-  const width = Math.max(0, ...xs) + SIDE_PAD - minX, height = Math.max(0, ...ys) + PAD - minY;
-  svg.setAttribute('viewBox', `${minX} ${minY} ${width} ${height}`);
+/** @type {Map<string, { g: SVGGElement, circle: SVGCircleElement, label: SVGTextElement, tip: SVGTitleElement }>} */
+const drawn = new Map(); // Star id -> its SVG, kept between draws so an arrival flare isn't restarted
+let linkLayer, starLayer, onShow;
 
-  const links = el('g', { stroke: 'var(--line)', 'stroke-width': 1.4, 'stroke-dasharray': '4 4' }, svg);
+// Draws the Star Map at the given positions. Stars in `fresh` arrive with a flare. With fit, the view only
+// widens, and only when a Star falls outside it, so pinned Stars stay put on screen. Pass fit: false while Stars glide.
+export function render(svg, model, positions, { fresh = new Set(), fit = true } = {}) {
+  if (!starLayer || !svg.contains(starLayer)) {
+    svg.replaceChildren();
+    drawn.clear();
+    linkLayer = el('g', { stroke: 'var(--line)', 'stroke-width': 1.4, 'stroke-dasharray': '4 4' }, svg);
+    starLayer = el('g', {}, svg);
+  }
+  onShow = (id) => showStar(model, model.stars.find((s) => s.id === id));
+  if (fit) {
+    const points = [...positions.values()];
+    const xs = points.map((p) => p.x), ys = points.map((p) => p.y);
+    const minX = Math.min(0, ...xs) - SIDE_PAD, minY = Math.min(0, ...ys) - PAD;
+    const width = Math.max(0, ...xs) + SIDE_PAD - minX, height = Math.max(0, ...ys) + PAD - minY;
+    const view = svg.getAttribute('viewBox')?.split(' ').map(Number);
+    const inside = view && minX >= view[0] && minY >= view[1] && minX + width <= view[0] + view[2] && minY + height <= view[1] + view[3];
+    if (!inside) {
+      const [x, y] = view ? [Math.min(minX, view[0]), Math.min(minY, view[1])] : [minX, minY];
+      const right = Math.max(minX + width, view ? view[0] + view[2] : -Infinity), bottom = Math.max(minY + height, view ? view[1] + view[3] : -Infinity);
+      svg.setAttribute('viewBox', `${x} ${y} ${right - x} ${bottom - y}`);
+    }
+  }
+
+  linkLayer.replaceChildren();
   for (const link of model.links) {
     const a = positions.get(link.from), b = positions.get(link.to);
-    el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, links);
+    el('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }, linkLayer);
   }
-  const stars = el('g', {}, svg);
+  const ids = new Set(model.stars.map((s) => s.id));
+  for (const [id, { g }] of drawn) if (!ids.has(id)) (g.remove(), drawn.delete(id));
   for (const star of model.stars) {
+    let view = drawn.get(star.id);
+    if (!view) {
+      const g = el('g', { class: 'star', tabindex: 0, role: 'button' }, starLayer);
+      view = { g, tip: el('title', {}, g), circle: el('circle', { 'stroke-width': 1.5 }, g),
+        label: el('text', { 'text-anchor': 'middle', fill: 'var(--ink)', 'font-size': 11 }, g) };
+      drawn.set(star.id, view);
+      const show = () => onShow(star.id);
+      g.addEventListener('click', show);
+      g.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), show()));
+      if (fresh.has(star.id)) flare(view, star);
+    }
     const { x, y } = positions.get(star.id);
-    const g = el('g', { transform: `translate(${x},${y})`, class: 'star', tabindex: 0, role: 'button',
-      'aria-label': `${star.kind} ${star.title}, ${star.status}` }, stars);
-    el('title', {}, g).textContent = `${star.kind}: ${star.path}`;
+    view.g.setAttribute('transform', `translate(${x},${y})`);
+    view.g.setAttribute('aria-label', `${star.kind} ${star.title}, ${star.status}`);
+    view.tip.textContent = `${star.kind}: ${star.path}`;
     const fill = HOLLOW.has(star.status) ? 'var(--bg)' : COLOR[star.kind];
-    el('circle', { r: RADIUS[star.kind], fill, stroke: COLOR[star.kind], 'stroke-width': 1.5 }, g);
-    const label = el('text', { y: RADIUS[star.kind] + 13, 'text-anchor': 'middle', fill: 'var(--ink)', 'font-size': 11 }, g);
-    label.textContent = star.title;
-    g.addEventListener('click', () => showStar(model, star));
-    g.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), showStar(model, star)));
+    for (const [key, value] of Object.entries({ r: RADIUS[star.kind], fill, stroke: COLOR[star.kind] })) view.circle.setAttribute(key, value);
+    view.label.setAttribute('y', RADIUS[star.kind] + 13);
+    view.label.textContent = star.title;
   }
   renderTotals(model);
+}
+
+// Arrival: white fading to the kind's colour, and a ring flaring out twice. Nothing stays marked "new".
+function flare({ g, circle }, star) {
+  circle.animate([{ fill: '#fff', stroke: '#fff' }, {}], { duration: 2000, easing: 'ease-out' });
+  const ring = el('circle', { r: RADIUS[star.kind] + 2, fill: 'none', stroke: COLOR[star.kind], 'stroke-width': 2,
+    style: 'transform-box:fill-box; transform-origin:center; pointer-events:none' }, g);
+  ring.animate([{ transform: 'scale(.3)', opacity: 0.9 }, { transform: 'scale(5)', opacity: 0 }],
+    { duration: 1000, iterations: 2, easing: 'ease-out' }).finished.then(() => ring.remove());
 }
 
 function renderTotals(model) {
