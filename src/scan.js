@@ -32,6 +32,17 @@ export function scan(path) {
 }
 
 function fileStar(repo, path, kind) {
-  const title = readFileSync(join(repo, path), 'utf8').match(/^# (.+)$/m)?.[1].trim() ?? 'unknown';
-  return { id: path, kind, title, path };
+  let text = '';
+  try {
+    text = readFileSync(join(repo, path), 'utf8');
+  } catch {} // placement, not parsing, makes a Star: an unreadable file is all "unknown"
+  const heading = text.match(/^# (.+)$/m);
+  const title = heading?.[1].trim() || 'unknown';
+  if (kind !== 'ticket') return { id: path, kind, title, path, status: 'exists', fields: {} };
+  const body = (heading ? text.slice(heading.index + heading[0].length) : text).trim() || 'unknown';
+  const field = (name) => text.match(new RegExp(`^(?:\\*\\*)?${name}:(?:\\*\\*)?[ \\t]*(.*)$`, 'mi'))?.[1].trim() || 'unknown';
+  const fields = { type: field('Type'), status: field('Status'), blockedBy: field('Blocked by'), body };
+  const status = fields.status === 'unknown' ? 'unknown'
+    : ['resolved', 'done', 'closed'].includes(fields.status.toLowerCase()) ? 'resolved' : 'open';
+  return { id: path, kind, title, path, status, fields };
 }
