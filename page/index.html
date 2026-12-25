@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Star Map</title>
+<style>
+  :root { --bg:#070b18; --ink:#dfe6ff; --dim:#5b6690; --line:#2c3762; }
+  * { box-sizing:border-box }
+  body { margin:0; background:radial-gradient(ellipse at 50% 30%, #121a3a, var(--bg) 70%); color:var(--ink); font:14px/1.4 system-ui, sans-serif; min-height:100vh; overflow-x:hidden }
+  header { padding:14px 16px 4px }
+  h1 { font-size:18px; margin:0 }
+  #sky { display:block; width:100%; height:calc(100vh - 60px); min-height:320px }
+  #error { color:#ff9f9f; padding:0 16px }
+</style>
+</head>
+<body>
+<header><h1>✦ Star Map</h1></header>
+<p id="error" hidden></p>
+<svg id="sky" role="img" aria-label="Star Map"></svg>
+<!-- Served by the Star Map server from its own node_modules, so the page works offline. -->
+<script type="importmap">{ "imports": {
+  "d3-force-3d": "/node_modules/d3-force-3d/dist/d3-force-3d.mjs",
+  "d3-binarytree": "/node_modules/d3-binarytree/src/index.js",
+  "d3-octree": "/node_modules/d3-octree/src/index.js",
+  "d3-quadtree": "/node_modules/d3-quadtree/dist/d3-quadtree.mjs",
+  "d3-dispatch": "/node_modules/d3-dispatch/dist/d3-dispatch.mjs",
+  "d3-timer": "/node_modules/d3-timer/dist/d3-timer.mjs"
+} }</script>
+<script type="module" src="/page/main.js"></script>
+</body>
+</html>
